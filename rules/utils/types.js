@@ -119,11 +119,13 @@ const isUnknownType = type => unknownTypeNames.has(type.intrinsicName ?? '');
 const isNullishType = type => nullishTypeNames.has(type.intrinsicName ?? '');
 
 /**
+Ask the checker instead of reading the options, since the default of `strict` depends on the TypeScript version: it is `true` since TypeScript 6.
+
 @param {Program | null | undefined} program
 */
 function hasStrictNullChecks(program) {
-	const options = program?.getCompilerOptions();
-	return options?.strictNullChecks ?? options?.strict ?? false;
+	const checker = program?.getTypeChecker();
+	return checker !== undefined && !checker.isTypeAssignableTo(checker.getNullType(), checker.getStringType());
 }
 
 /**
