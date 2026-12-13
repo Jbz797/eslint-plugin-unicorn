@@ -55,15 +55,49 @@ const programWithoutStrictNullChecks = typescript.createProgram([fixtureFilename
 	types: [],
 });
 
+// TypeScript 6 turns `strict` on by default, so a config that leaves it out still has `strictNullChecks`
+const programWithDefaultStrictness = typescript.createProgram([fixtureFilename], {
+	target: typescript.ScriptTarget.ESNext,
+	types: [],
+});
+
+const programWithoutStrict = typescript.createProgram([fixtureFilename], {
+	strict: false,
+	target: typescript.ScriptTarget.ESNext,
+	types: [],
+});
+
+const withProgram = program => ({
+	code: program.getSourceFile(fixtureFilename).text,
+	filename: fixtureFilename,
+	languageOptions: {parser: typescriptEslintParser, parserOptions: {programs: [program]}},
+});
+
 test({
 	valid: [
-		{
-			code: programWithoutStrictNullChecks.getSourceFile(fixtureFilename).text,
-			filename: fixtureFilename,
-			languageOptions: {parser: typescriptEslintParser, parserOptions: {programs: [programWithoutStrictNullChecks]}},
-		},
+		withProgram(programWithoutStrictNullChecks),
+		withProgram(programWithoutStrict),
 	],
 	invalid: [
+		{
+			...withProgram(programWithDefaultStrictness),
+			errors: [{
+				messageId: 'prefer-map-get',
+				suggestions: [{
+					messageId: 'reuseGetResult',
+					output: outdent`
+						export {};
+
+						const map = new Map<string, number>([['key', 0]]);
+						const entry = map.get('key');
+						if (entry !== undefined) {
+							console.log(entry);
+						}
+
+					`,
+				}],
+			}],
+		},
 		{
 			...globalScript,
 			languageOptions: {...globalScript.languageOptions, globals: {name: 'off'}},
